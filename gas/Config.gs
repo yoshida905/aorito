@@ -59,7 +59,7 @@ const CONFIG = {
     // 毎日同じ件名だとGmailが1つのスレッドにまとめてしまうため、期間は付けたままにしている
     SUBJECT: '1週間予定（大阪GB)',
     // 送信先(カンマ区切りで複数可)
-    RECIPIENT: 'yoshida@lit-house.jp',
+    RECIPIENT: 'yoshida@lit-house.jp, kine.mikito.lh@gmail.com',
     // 送信する時刻(0〜23時)。installDigestTrigger() を実行すると、この時刻台に毎日送信されます
     SEND_HOUR: 7,
     // 今日から何日分を載せるか
