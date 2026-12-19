@@ -1,0 +1,85 @@
+<script>
+/**
+ * 見積・判定の計算ロジック（画面側で実行。Nodeでもテストできるよう純粋関数のみ）
+ * 日付は 'YYYY-MM-DD' 文字列で扱う。
+ */
+var Calc = (function () {
+  function addDays(ymd, n) {
+    var p = ymd.split('-').map(Number);
+    var d = new Date(Date.UTC(p[0], p[1] - 1, p[2] + n));
+    return d.toISOString().slice(0, 10);
+  }
+
+  function isDelivery(type) { return type === 'デリバリー'; }
+
+  /**
+   * @param {Object} i 入力
+   *   course: {type, priceIncl, ...}
+   *   area: {cateringMin, deliveryMin}
+   *   persons: 人数
+   *   drink: {price, unit} | null   unit が '1名' なら人数分、'1セット' なら drinkQty 分
+   *   drinkQty: セット数
+   *   eventDate: 'YYYY-MM-DD' | ''
+   *   today: 'YYYY-MM-DD'
+   * @param {Object} rules APP_CONFIG.RULES
+   */
+  function evaluate(i, rules) {
+    var delivery = isDelivery(i.course.type);
+    var persons = Math.max(0, Math.floor(Number(i.persons) || 0));
+    var unit = i.course.priceIncl;
+    var perPersonDrink = i.drink && i.drink.unit === '1名' ? i.drink.price : 0;
+    var setDrinkTotal = i.drink && i.drink.unit !== '1名' ? i.drink.price * Math.max(0, Math.floor(Number(i.drinkQty) || 0)) : 0;
+
+    var foodTotal = unit * persons;
+    var drinkTotal = perPersonDrink * persons + setDrinkTotal;
+    var total = foodTotal + drinkTotal;
+
+    var minAmount = i.area ? (delivery ? i.area.deliveryMin : i.area.cateringMin) : null;
+    var minPersons = null, shortfall = null, ok = null;
+    if (minAmount !== null) {
+      minPersons = Math.max(1, Math.ceil(Math.max(0, minAmount - setDrinkTotal) / (unit + perPersonDrink)));
+      shortfall = Math.max(0, minAmount - total);
+      ok = persons > 0 && total >= minAmount;
+    }
+
+    var high = !delivery || total >= rules.DELIVERY_THRESHOLD;
+    var deadlineDays = !delivery ? rules.DEADLINE_DAYS.CATERING
+      : (total >= rules.DELIVERY_THRESHOLD ? rules.DEADLINE_DAYS.DELIVERY_HIGH : rules.DEADLINE_DAYS.DELIVERY_LOW);
+    var cancelRule = high ? rules.CANCEL_STANDARD : rules.CANCEL_DELIVERY_LOW;
+
+    var deadline = null, deadlinePassed = null, cancel = [];
+    if (i.eventDate) {
+      deadline = addDays(i.eventDate, -deadlineDays);
+      deadlinePassed = i.today > deadline;
+      cancel = cancelRule.map(function (r, idx) {
+        var from = addDays(i.eventDate, -r.daysBefore);
+        var label;
+        if (r.rate === 0) label = from + ' まで（' + r.daysBefore + '日前まで）';
+        else if (idx === cancelRule.length - 1) label = from + ' 以降（' + r.daysBefore + '日前から）';
+        else label = from + '（' + r.daysBefore + '日前）';
+        return { label: label, rate: r.rate, fee: Math.round(total * r.rate / 100) };
+      });
+    }
+
+    return {
+      delivery: delivery,
+      persons: persons,
+      perPerson: unit + perPersonDrink,
+      foodTotal: foodTotal,
+      drinkTotal: drinkTotal,
+      total: total,
+      minAmount: minAmount,
+      minPersons: minPersons,
+      shortfall: shortfall,
+      ok: ok,
+      deadlineDays: deadlineDays,
+      deadline: deadline,
+      deadlinePassed: deadlinePassed,
+      cancel: cancel,
+      cardOk: total >= rules.CARD_MIN
+    };
+  }
+
+  return { evaluate: evaluate, addDays: addDays };
+})();
+</script>
