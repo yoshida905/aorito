@@ -72,7 +72,7 @@
         <button data-type="デリバリー">デリバリー</button>
       </div>
 
-      <label for="areaSearch"><span class="step">1</span>エリア（市区町村名を入力。Enterで人数欄へ）</label>
+      <label for="areaSearch"><span class="step">1</span>エリア（市区町村名を入力・候補から選択。Enterで人数欄へ）</label>
       <input id="areaSearch" list="areaList" placeholder="例: 吹田、神戸、京都" autocomplete="off">
       <datalist id="areaList"></datalist>
       <div class="row2" style="margin-top:6px">
@@ -174,11 +174,21 @@
     fillAreas();
     fillByType();
 
-    // 日本語入力（変換中）の途中では判定しない。確定後に候補が1つならエリアを選ぶだけで、カーソルは動かさない
-    $('areaSearch').addEventListener('input', function (e) { if (!e.isComposing) pickAreaFromSearch(); });
-    $('areaSearch').addEventListener('compositionend', pickAreaFromSearch);
+    // エリア欄ではカーソルを自動で動かさない。
+    // 日本語の変換確定のEnter（Safariでは変換終了直後に届く）では人数欄へ移らない。
+    var composing = false, compositionEndedAt = 0;
+    $('areaSearch').addEventListener('compositionstart', function () { composing = true; });
+    $('areaSearch').addEventListener('compositionend', function () {
+      composing = false; compositionEndedAt = Date.now(); pickAreaFromSearch();
+    });
+    $('areaSearch').addEventListener('input', function (e) { if (!composing && !e.isComposing) pickAreaFromSearch(); });
     $('areaSearch').addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); pickAreaFromSearch(); $('persons').focus(); }
+      if (e.key !== 'Enter') return;
+      e.preventDefault(); // フォーム送信などの既定動作を止める
+      var imeEnter = composing || e.isComposing || e.keyCode === 229 || Date.now() - compositionEndedAt < 300;
+      if (imeEnter) return;
+      pickAreaFromSearch();
+      if (currentArea()) $('persons').focus();
     });
     $('pref').addEventListener('change', function () { fillAreas(); render(); });
     ['course','area','persons','eventDate','drink','drinkQty'].forEach(function (id) {
@@ -222,14 +232,19 @@
       .map(function (a, i) { return a.pref === p ? '<option value="' + i + '">' + esc(a.name) + '</option>' : ''; }).join('');
   }
 
+  /**
+   * 入力した文字が市区町村名と一致したときだけ選ぶ（1文字目などの途中入力では選ばない）
+   *   「吹田市」「吹田」（市・町・村・区・郡・市内を省略）、候補一覧から選んだ「吹田市（大阪）」
+   */
+  function shortName(name) { return name.replace(/(市内|市|町|村|区|郡)$/, ''); }
   function pickAreaFromSearch() {
     var q = $('areaSearch').value.trim();
     if (!q) return;
     var m = q.match(/^(.+)（(.+)）$/);
     var hits = M.areas.map(function (a, i) { return { a: a, i: i }; }).filter(function (x) {
-      return m ? (x.a.name === m[1] && x.a.pref === m[2]) : x.a.name.indexOf(q) === 0;
+      return m ? (x.a.name === m[1] && x.a.pref === m[2]) : (x.a.name === q || shortName(x.a.name) === q);
     });
-    if (hits.length !== 1) return; // 候補が1つに絞れたら自動で選ぶ
+    if (hits.length !== 1) return; // 同名が複数（例: 川西）のときは候補一覧から選んでもらう
     $('pref').value = hits[0].a.pref; fillAreas();
     $('area').value = String(hits[0].i);
     render();
