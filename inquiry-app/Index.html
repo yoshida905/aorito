@@ -4,7 +4,7 @@
 <base target="_top">
 <meta charset="utf-8">
 <style>
-  :root { --ink:#1f2328; --sub:#59636e; --line:#d8dee4; --bg:#f6f8fa; --ok:#1a7f37; --ng:#cf222e; --warn:#9a6700; --accent:#5a6b3a; }
+  :root { --ink:#1f2328; --sub:#59636e; --line:#d8dee4; --bg:#f6f8fa; --ok:#1a7f37; --ng:#cf222e; --warn:#9a6700; --accent:#5a6b3a; --soft:#eef1ea; }
   * { box-sizing: border-box; }
   body { margin:0; font-family: "Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif; color:var(--ink); background:var(--bg); font-size:14px; }
   header { background:var(--accent); color:#fff; padding:10px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
@@ -13,16 +13,22 @@
   main { display:grid; grid-template-columns: 340px 1fr; gap:16px; padding:16px; max-width:1280px; margin:0 auto; }
   @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
   .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:14px; margin-bottom:16px; }
-  .card h2 { font-size:14px; margin:0 0 10px; color:var(--sub); font-weight:600; }
+  .card h2 { font-size:14px; margin:0 0 10px; color:var(--sub); font-weight:600; display:flex; justify-content:space-between; align-items:center; }
   label { display:block; font-size:12px; color:var(--sub); margin:10px 0 4px; }
+  label .step { display:inline-block; width:18px; height:18px; line-height:18px; text-align:center; border-radius:50%; background:var(--accent); color:#fff; font-size:11px; margin-right:4px; }
   select, input, textarea { width:100%; padding:8px; border:1px solid var(--line); border-radius:6px; font-size:14px; font-family:inherit; background:#fff; }
   textarea { min-height:60px; resize:vertical; }
   .seg { display:flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
   .seg button { flex:1; padding:9px; border:0; background:#fff; font-size:14px; cursor:pointer; font-family:inherit; }
   .seg button.on { background:var(--accent); color:#fff; }
   .row2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-  .btn { width:100%; margin-top:12px; padding:10px; border:0; border-radius:6px; background:var(--accent); color:#fff; font-size:14px; cursor:pointer; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .chip { padding:4px 10px; border:1px solid var(--line); border-radius:999px; background:#fff; font-size:12px; cursor:pointer; font-family:inherit; color:var(--ink); }
+  .chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn { width:100%; margin-top:12px; padding:10px; border:0; border-radius:6px; background:var(--accent); color:#fff; font-size:14px; cursor:pointer; font-family:inherit; }
+  .btn.sub { background:#fff; color:var(--accent); border:1px solid var(--accent); }
   .btn:disabled { opacity:.5; cursor:default; }
+  .mini { padding:4px 10px; border:1px solid var(--accent); border-radius:6px; background:#fff; color:var(--accent); font-size:12px; cursor:pointer; font-family:inherit; }
   .kpis { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; }
   @media (max-width: 1100px) { .kpis { grid-template-columns:repeat(2, 1fr); } }
   .kpi { border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
@@ -32,16 +38,23 @@
   .ok { color:var(--ok); } .ng { color:var(--ng); } .warn { color:var(--warn); }
   .verdict { margin-top:12px; padding:10px 12px; border-radius:6px; font-weight:600; }
   .verdict.ok { background:#dafbe1; } .verdict.ng { background:#ffebe9; } .verdict.na { background:var(--bg); color:var(--sub); font-weight:400; }
+  .alts { margin-top:10px; display:grid; gap:6px; }
+  .alt { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; border:1px dashed var(--accent); border-radius:6px; background:#fafbf6; }
+  .alt .t { font-variant-numeric: tabular-nums; color:var(--sub); font-size:12px; white-space:nowrap; }
+  .answer { background:var(--soft); border-radius:6px; padding:10px 12px; line-height:1.8; }
   table { width:100%; border-collapse:collapse; font-size:13px; }
   th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
   th { color:var(--sub); font-weight:600; background:var(--bg); }
   td.num, th.num { text-align:right; font-variant-numeric: tabular-nums; }
-  tr.cat td { background:#eef1ea; color:var(--accent); font-weight:600; font-size:12px; padding:5px 8px; }
+  tr.cat td { background:var(--soft); color:var(--accent); font-weight:600; font-size:12px; padding:5px 8px; }
   tr.pick { cursor:pointer; } tr.pick:hover { background:#f0f3ef; } tr.sel { background:#e8eedf; }
+  .tag { display:inline-block; font-size:11px; padding:0 6px; border-radius:4px; margin-left:6px; vertical-align:1px; }
+  .tag.sushi { background:#fff1e5; color:#9a3412; border:1px solid #fdba74; }
+  .tag.pop { background:#e8f0fe; color:#1d4ed8; border:1px solid #93c5fd; }
   .menu { color:var(--sub); line-height:1.7; }
   ul.notes { margin:0; padding-left:18px; line-height:1.8; }
   .muted { color:var(--sub); font-size:12px; }
-  .toast { position:fixed; bottom:16px; right:16px; background:#1f2328; color:#fff; padding:10px 14px; border-radius:6px; display:none; }
+  .toast { position:fixed; bottom:16px; right:16px; background:#1f2328; color:#fff; padding:10px 14px; border-radius:6px; display:none; z-index:10; }
   a { color:var(--accent); }
 </style>
 </head>
@@ -53,24 +66,32 @@
 <main>
   <section>
     <div class="card">
-      <h2>ご要望の入力</h2>
-      <label>種別</label>
+      <h2>ご要望の入力 <button class="mini" id="reset" title="Escキーでも可">次のお客様（クリア）</button></h2>
       <div class="seg" id="typeSeg">
         <button data-type="ケータリング" class="on">ケータリング</button>
         <button data-type="デリバリー">デリバリー</button>
       </div>
-      <label for="course">コース</label>
-      <select id="course"></select>
-      <div class="row2">
-        <div><label for="pref">府県</label><select id="pref"></select></div>
-        <div><label for="area">市区町村</label><select id="area"></select></div>
+
+      <label for="areaSearch"><span class="step">1</span>エリア（市区町村名を入力すると候補が出ます）</label>
+      <input id="areaSearch" list="areaList" placeholder="例: 吹田、神戸、京都" autocomplete="off">
+      <datalist id="areaList"></datalist>
+      <div class="row2" style="margin-top:6px">
+        <select id="pref" aria-label="府県"></select>
+        <select id="area" aria-label="市区町村"></select>
       </div>
+
+      <label for="persons"><span class="step">2</span>人数</label>
+      <input id="persons" type="number" min="0" step="1" placeholder="例: 30" inputmode="numeric">
+      <div class="chips" id="personChips"></div>
+
+      <label for="course"><span class="step">3</span>コース</label>
+      <div class="chips" id="catChips"></div>
+      <select id="course" style="margin-top:6px"></select>
+
       <div class="row2">
-        <div><label for="persons">人数</label><input id="persons" type="number" min="0" step="1" placeholder="例: 30"></div>
+        <div><label for="drink">ドリンク</label><select id="drink"></select></div>
         <div><label for="eventDate">開催日</label><input id="eventDate" type="date"></div>
       </div>
-      <label for="drink">ドリンク</label>
-      <select id="drink"></select>
       <div id="drinkQtyWrap" style="display:none">
         <label for="drinkQty">ドリンクセット数</label>
         <input id="drinkQty" type="number" min="0" step="1" value="1">
@@ -81,7 +102,8 @@
       <label for="customer">お客様名・会社名</label><input id="customer">
       <label for="contact">連絡先</label><input id="contact">
       <label for="memo">メモ</label><textarea id="memo"></textarea>
-      <button class="btn" id="save">この内容で履歴に保存</button>
+      <button class="btn" id="save">履歴に保存（Ctrl+Enter）</button>
+      <button class="btn sub" id="saveNext">保存して次のお客様へ</button>
     </div>
   </section>
 
@@ -94,7 +116,13 @@
         <div class="kpi"><div class="k">ご注文金額（税込）</div><div class="v" id="kTotal">—</div><div class="s" id="kTotalSub"></div></div>
         <div class="kpi"><div class="k">注文締切日</div><div class="v" id="kDead">—</div><div class="s" id="kDeadSub">開催日を入力</div></div>
       </div>
-      <div class="verdict na" id="verdict">コース・エリア・人数を入力すると判定します。</div>
+      <div class="verdict na" id="verdict">エリア・人数・コースを入力すると判定します。</div>
+      <div class="alts" id="alts"></div>
+    </div>
+
+    <div class="card">
+      <h2>お客様への案内文（そのまま読み上げ・コピー可） <button class="mini" id="copy">コピー</button></h2>
+      <div class="answer" id="answer">エリアとコースを選ぶと、案内文が自動で作られます。</div>
     </div>
 
     <div class="card">
@@ -103,10 +131,10 @@
         <thead><tr><th>コース</th><th class="num">品数</th><th class="num">1名(税込)</th><th class="num">最低人数</th><th class="num">入力人数での金額</th></tr></thead>
         <tbody id="list"></tbody>
       </table>
-      <div class="muted" style="margin-top:6px">行をクリックするとそのコースを選択します。最低人数は選択中のドリンクを含めて計算しています。</div>
+      <div class="muted" style="margin-top:6px">行をクリックするとそのコースを選択します。最低人数は選択中のドリンクを含めて計算しています。<span class="tag sushi">寿司</span>握り寿司・寿司職人付き　<span class="tag pop">よく使う</span>直近90日の問い合わせ件数が多いコース</div>
     </div>
 
-    <div class="card" id="courseCard">
+    <div class="card">
       <h2>コース内容</h2>
       <div id="courseInfo" class="menu"></div>
     </div>
@@ -126,49 +154,92 @@
 
 <?!= include('Calc'); ?>
 <script>
-  var M = null, type = 'ケータリング';
+  // マスタデータはサーバーで画面に埋め込み済み（読み込み待ちなし）
+  var M = <?!= dataJson ?>;
+  var type = 'ケータリング', category = 'すべて';
+  var POPULAR_TOP = 5;
+  var PERSON_PRESETS = [10, 20, 30, 50, 80, 100];
   var $ = function (id) { return document.getElementById(id); };
   var yen = function (n) { return n === null || n === undefined || isNaN(n) ? '—' : '¥' + Number(n).toLocaleString('ja-JP'); };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
+  var isSushi = function (c) { return /寿司|鮨|SUSHI/i.test(c.name + c.spec); };
 
-  function init(data) {
-    M = data;
+  function init() {
     $('tel').textContent = '受付 ' + M.rules.PHONE + '（' + M.rules.BUSINESS_HOURS + '）';
     var prefs = [];
     M.areas.forEach(function (a) { if (prefs.indexOf(a.pref) < 0) prefs.push(a.pref); });
     $('pref').innerHTML = prefs.map(function (p) { return '<option>' + esc(p) + '</option>'; }).join('');
+    $('areaList').innerHTML = M.areas.map(function (a) { return '<option value="' + esc(a.name + '（' + a.pref + '）') + '">'; }).join('');
+    $('personChips').innerHTML = PERSON_PRESETS.map(function (n) { return '<button class="chip" data-n="' + n + '">' + n + '名</button>'; }).join('');
     fillAreas();
     fillByType();
+
+    $('areaSearch').addEventListener('input', pickAreaFromSearch);
+    $('pref').addEventListener('change', function () { fillAreas(); render(); });
     ['course','area','persons','eventDate','drink','drinkQty'].forEach(function (id) {
       $(id).addEventListener('input', render);
       $(id).addEventListener('change', render);
     });
-    $('pref').addEventListener('change', function () { fillAreas(); render(); });
+    $('personChips').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      $('persons').value = b.dataset.n; render();
+    });
+    $('catChips').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      category = b.dataset.cat; fillCourses(true); render();
+    });
     $('typeSeg').addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
       type = b.dataset.type;
       Array.prototype.forEach.call($('typeSeg').children, function (x) { x.classList.toggle('on', x === b); });
       fillByType(); render();
     });
-    $('save').addEventListener('click', save);
+    $('alts').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      applyAlt(JSON.parse(b.dataset.apply));
+    });
+    $('copy').addEventListener('click', copyAnswer);
+    $('reset').addEventListener('click', resetForm);
+    $('save').addEventListener('click', function () { save(false); });
+    $('saveNext').addEventListener('click', function () { save(true); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') resetForm();
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) save(false);
+    });
     render();
+    $('areaSearch').focus();
   }
 
+  /* ---------- エリア ---------- */
   function fillAreas() {
     var p = $('pref').value;
     $('area').innerHTML = '<option value="">選択してください</option>' + M.areas
       .map(function (a, i) { return a.pref === p ? '<option value="' + i + '">' + esc(a.name) + '</option>' : ''; }).join('');
   }
 
-  function fillByType() {
-    $('course').innerHTML = groupedCourses().map(function (g) {
-      return '<optgroup label="' + esc(g.category) + '">' + g.items.map(function (x) {
-        return '<option value="' + x.i + '">' + esc(x.c.name) + '　' + yen(x.c.priceIncl) + '/名</option>';
-      }).join('') + '</optgroup>';
-    }).join('');
-    $('drink').innerHTML = '<option value="">なし</option>' + M.drinks.map(function (d, i) {
-      return d.type === type ? '<option value="' + i + '">' + esc(d.name) + '　' + yen(d.price) + '/' + esc(d.unit) + '</option>' : '';
-    }).join('');
+  function pickAreaFromSearch() {
+    var q = $('areaSearch').value.trim();
+    if (!q) return;
+    var m = q.match(/^(.+)（(.+)）$/);
+    var hits = M.areas.map(function (a, i) { return { a: a, i: i }; }).filter(function (x) {
+      return m ? (x.a.name === m[1] && x.a.pref === m[2]) : x.a.name.indexOf(q) === 0;
+    });
+    if (hits.length !== 1) return; // 候補が1つに絞れたら自動で選ぶ
+    $('pref').value = hits[0].a.pref; fillAreas();
+    $('area').value = String(hits[0].i);
+    render();
+    if (!$('persons').value) $('persons').focus();
+  }
+
+  /* ---------- コース ---------- */
+  function popularIndexes() {
+    var rows = [];
+    M.courses.forEach(function (c, i) {
+      var n = (M.popular || {})[c.type + '|' + c.name] || 0;
+      if (c.type === type && n > 0) rows.push({ i: i, n: n });
+    });
+    rows.sort(function (a, b) { return b.n - a.n; });
+    return rows.slice(0, POPULAR_TOP);
   }
 
   /** 選択中の種別のコースを、シートの行順を保ったままカテゴリごとにまとめる */
@@ -182,13 +253,52 @@
     return groups;
   }
 
+  function visibleGroups() {
+    return groupedCourses().filter(function (g) { return category === 'すべて' || g.category === category; });
+  }
+
+  function courseLabel(c) { return (isSushi(c) ? '【寿司】' : '') + c.name + '　' + yen(c.priceIncl) + '/名'; }
+
+  function fillByType() {
+    category = 'すべて';
+    var cats = ['すべて'].concat(groupedCourses().map(function (g) { return g.category; }));
+    $('catChips').innerHTML = cats.map(function (c) { return '<button class="chip" data-cat="' + esc(c) + '">' + esc(c.replace('シリーズ', '')) + '</button>'; }).join('');
+    $('drink').innerHTML = '<option value="">なし</option>' + M.drinks.map(function (d, i) {
+      return d.type === type ? '<option value="' + i + '">' + esc(d.name) + '　' + yen(d.price) + '/' + esc(d.unit) + '</option>' : '';
+    }).join('');
+    fillCourses(true);
+  }
+
+  function fillCourses(selectFirst) {
+    var keep = $('course').value;
+    Array.prototype.forEach.call($('catChips').children, function (b) { b.classList.toggle('on', b.dataset.cat === category); });
+    var html = '';
+    var pop = popularIndexes();
+    if (pop.length && category === 'すべて') {
+      html += '<optgroup label="よく使うコース（直近90日）">' + pop.map(function (p) {
+        return '<option value="' + p.i + '">' + esc(courseLabel(M.courses[p.i])) + '（' + p.n + '件）</option>';
+      }).join('') + '</optgroup>';
+    }
+    html += visibleGroups().map(function (g) {
+      return '<optgroup label="' + esc(g.category) + '">' + g.items.map(function (x) {
+        return '<option value="' + x.i + '">' + esc(courseLabel(x.c)) + '</option>';
+      }).join('') + '</optgroup>';
+    }).join('');
+    $('course').innerHTML = html;
+    var exists = Array.prototype.some.call($('course').options, function (o) { return o.value === keep; });
+    if (!selectFirst && exists) $('course').value = keep;
+  }
+
+  /* ---------- 計算と表示 ---------- */
+  function currentArea() { return $('area').value === '' ? null : M.areas[$('area').value]; }
+  function currentDrink() { return $('drink').value === '' ? null : M.drinks[$('drink').value]; }
+
   function inputs(course) {
-    var d = $('drink').value === '' ? null : M.drinks[$('drink').value];
     return {
       course: course,
-      area: $('area').value === '' ? null : M.areas[$('area').value],
+      area: currentArea(),
       persons: $('persons').value,
-      drink: d,
+      drink: currentDrink(),
       drinkQty: $('drinkQty').value,
       eventDate: $('eventDate').value,
       today: M.today
@@ -197,17 +307,18 @@
 
   function render() {
     var course = M.courses[$('course').value];
-    var d = $('drink').value === '' ? null : M.drinks[$('drink').value];
+    var d = currentDrink();
     $('drinkQtyWrap').style.display = d && d.unit !== '1名' ? '' : 'none';
     if (!course) return;
     var r = Calc.evaluate(inputs(course), M.rules);
-    var area = $('area').value === '' ? null : M.areas[$('area').value];
+    var area = currentArea();
 
     $('kMin').textContent = yen(r.minAmount);
     $('kMinSub').textContent = area ? area.pref + '・' + area.name + '（' + type + '）' : 'エリアを選択';
     $('kMinP').textContent = r.minPersons === null ? '—' : r.minPersons + '名〜';
     $('kMinPSub').textContent = r.minPersons === null ? '' : '1名あたり ' + yen(r.perPerson) + (d && d.unit === '1名' ? '（ドリンク込）' : '');
     $('kTotal').textContent = r.persons ? yen(r.total) : '—';
+    $('kTotal').className = 'v ' + (r.ok === null || !r.persons ? '' : (r.ok ? 'ok' : 'ng'));
     $('kTotalSub').textContent = r.persons ? '料理 ' + yen(r.foodTotal) + (r.drinkTotal ? ' ＋ ドリンク ' + yen(r.drinkTotal) : '') + (r.delivery ? ' ＋ 配送料別' : '') : '人数を入力';
     if (r.deadline) {
       $('kDead').textContent = r.deadline.slice(5).replace('-', '/');
@@ -220,15 +331,16 @@
     var v = $('verdict');
     if (r.ok === null || !r.persons) {
       v.className = 'verdict na';
-      v.textContent = r.minPersons ? 'このコースなら ' + r.minPersons + '名以上で最低注文金額に届きます。' : 'コース・エリア・人数を入力すると判定します。';
+      v.textContent = r.minPersons ? 'このコースなら ' + r.minPersons + '名以上で最低注文金額に届きます。' : 'エリア・人数・コースを入力すると判定します。';
     } else if (r.ok) {
       v.className = 'verdict ok';
       v.textContent = '最低注文金額をクリアしています（' + yen(r.total) + ' ≧ ' + yen(r.minAmount) + '）。';
     } else {
-      var addP = Math.ceil(r.shortfall / r.perPerson);
       v.className = 'verdict ng';
-      v.textContent = '最低注文金額まで ' + yen(r.shortfall) + ' 不足しています。同じコースならあと ' + addP + '名（計' + r.minPersons + '名）、または上位コース・ドリンク追加で調整してください。';
+      v.textContent = '最低注文金額まで ' + yen(r.shortfall) + ' 不足しています。下の案をクリックするとすぐ反映できます。';
     }
+    renderAlts(course);
+    $('answer').textContent = area ? Calc.answerText(inputs(course), r, area.name, M.rules) : 'エリアとコースを選ぶと、案内文が自動で作られます。';
 
     renderList(course);
     renderCourse(course);
@@ -236,15 +348,41 @@
     renderNotes(r);
   }
 
+  function renderAlts(course) {
+    var alts = Calc.alternatives(inputs(course), M.courses, M.drinks, M.rules);
+    $('alts').innerHTML = alts.map(function (a) {
+      return '<div class="alt"><span>' + esc(a.label) + '</span><span class="t">合計 ' + yen(a.total) +
+        '　<button class="mini" data-apply="' + esc(JSON.stringify(a.apply)) + '">この案にする</button></span></div>';
+    }).join('');
+  }
+
+  function applyAlt(a) {
+    if (a.persons) $('persons').value = a.persons;
+    if (a.courseIndex !== undefined) {
+      category = 'すべて'; fillCourses(false);
+      $('course').value = String(a.courseIndex);
+    }
+    if (a.drinkIndex !== undefined) {
+      $('drink').value = String(a.drinkIndex);
+      if (a.drinkQty) $('drinkQty').value = a.drinkQty;
+    }
+    render();
+    toast('反映しました');
+  }
+
   function renderList(selected) {
-    var area = $('area').value === '' ? null : M.areas[$('area').value];
-    $('listTitle').textContent = 'コース早見表（' + type + (area ? '・' + area.name + ' 最低' + yen(type === 'デリバリー' ? area.deliveryMin : area.cateringMin) : '') + '）';
-    $('list').innerHTML = groupedCourses().map(function (g) {
+    var area = currentArea();
+    var pop = {};
+    popularIndexes().forEach(function (p) { pop[p.i] = true; });
+    $('listTitle').textContent = 'コース早見表（' + type + (category === 'すべて' ? '' : '・' + category) +
+      (area ? '・' + area.name + ' 最低' + yen(type === 'デリバリー' ? area.deliveryMin : area.cateringMin) : '') + '）';
+    $('list').innerHTML = visibleGroups().map(function (g) {
       return '<tr class="cat"><td colspan="5">' + esc(g.category) + '</td></tr>' + g.items.map(function (x) {
         var c = x.c, r = Calc.evaluate(inputs(c), M.rules);
         var cls = r.ok === null || !r.persons ? '' : (r.ok ? 'ok' : 'ng');
-        return '<tr class="pick' + (c === selected ? ' sel' : '') + '" data-i="' + x.i + '"><td>' + esc(c.name) + '</td><td class="num">' + c.items +
-          '</td><td class="num">' + yen(c.priceIncl) + '</td><td class="num">' + (r.minPersons === null ? '—' : r.minPersons + '名') +
+        return '<tr class="pick' + (c === selected ? ' sel' : '') + '" data-i="' + x.i + '"><td>' + esc(c.name) +
+          (isSushi(c) ? '<span class="tag sushi">寿司</span>' : '') + (pop[x.i] ? '<span class="tag pop">よく使う</span>' : '') +
+          '</td><td class="num">' + c.items + '</td><td class="num">' + yen(c.priceIncl) + '</td><td class="num">' + (r.minPersons === null ? '—' : r.minPersons + '名') +
           '</td><td class="num ' + cls + '">' + (r.persons ? yen(r.total) : '—') + '</td></tr>';
       }).join('');
     }).join('');
@@ -254,8 +392,8 @@
   }
 
   function renderCourse(c) {
-    $('courseInfo').innerHTML = '<div style="color:var(--ink);font-weight:600">' + esc(c.name) + '</div>' +
-      '<div>' + yen(c.priceIncl) + '（税抜' + yen(c.priceExcl) + '）/1名　全' + c.items + '品　' + esc(c.spec) + '</div>' +
+    $('courseInfo').innerHTML = '<div style="color:var(--ink);font-weight:600">' + esc(c.name) + (isSushi(c) ? '<span class="tag sushi">寿司</span>' : '') + '</div>' +
+      '<div>' + esc(c.category) + '　' + yen(c.priceIncl) + '（税抜' + yen(c.priceExcl) + '）/1名　全' + c.items + '品　' + esc(c.spec) + '</div>' +
       '<div style="margin-top:6px">' + esc(c.menu).split('、').join(' ／ ') + '</div>' +
       (c.url ? '<div style="margin-top:6px"><a href="' + esc(c.url) + '" target="_blank" rel="noopener">公式サイトで見る</a></div>' : '');
   }
@@ -280,12 +418,38 @@
     $('notes').innerHTML = n.map(function (x) { return '<li>' + x + '</li>'; }).join('');
   }
 
-  function save() {
+  /* ---------- 操作 ---------- */
+  function copyAnswer() {
+    var text = $('answer').textContent;
+    var done = function () { toast('案内文をコピーしました'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
+    } else { fallbackCopy(text); done(); }
+  }
+
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } catch (e) { /* 無視 */ }
+    document.body.removeChild(ta);
+  }
+
+  function resetForm() {
+    ['areaSearch','persons','eventDate','customer','contact','memo'].forEach(function (id) { $(id).value = ''; });
+    $('drinkQty').value = '1';
+    $('area').value = '';
+    $('drink').value = '';
+    category = 'すべて'; fillCourses(true);
+    render();
+    $('areaSearch').focus();
+  }
+
+  function save(next) {
     var course = M.courses[$('course').value];
-    var area = $('area').value === '' ? null : M.areas[$('area').value];
+    var area = currentArea();
     if (!area || !$('persons').value) { toast('エリアと人数を入力してください'); return; }
     var r = Calc.evaluate(inputs(course), M.rules);
-    var d = $('drink').value === '' ? null : M.drinks[$('drink').value];
+    var d = currentDrink();
     var payload = {
       customer: $('customer').value, contact: $('contact').value, memo: $('memo').value,
       type: type, course: course.name, pref: area.pref, area: area.name, persons: r.persons,
@@ -293,22 +457,22 @@
       eventDate: $('eventDate').value, total: r.total, minAmount: r.minAmount,
       judgement: r.ok ? 'OK' : '不足', shortfall: r.shortfall, minPersons: r.minPersons, deadline: r.deadline
     };
-    $('save').disabled = true;
+    // 保存は裏で行い、画面はすぐ次の入力に移れるようにする
     google.script.run
-      .withSuccessHandler(function () { $('save').disabled = false; toast('履歴に保存しました'); })
-      .withFailureHandler(function (e) { $('save').disabled = false; toast('保存に失敗しました: ' + e.message); })
+      .withSuccessHandler(function () { toast('履歴に保存しました'); })
+      .withFailureHandler(function (e) { toast('保存に失敗しました: ' + e.message); })
       .saveInquiry(payload);
+    if (next) resetForm(); else toast('保存中…');
   }
 
+  var toastTimer = null;
   function toast(msg) {
     var t = $('toast'); t.textContent = msg; t.style.display = 'block';
-    setTimeout(function () { t.style.display = 'none'; }, 2500);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.style.display = 'none'; }, 2500);
   }
 
-  google.script.run
-    .withSuccessHandler(init)
-    .withFailureHandler(function (e) { $('verdict').className = 'verdict ng'; $('verdict').textContent = 'マスタの読み込みに失敗しました: ' + e.message; })
-    .getMasterData();
+  init();
 </script>
 </body>
 </html>

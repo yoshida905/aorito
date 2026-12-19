@@ -80,6 +80,73 @@ var Calc = (function () {
     };
   }
 
-  return { evaluate: evaluate, addDays: addDays };
+  /**
+   * 最低注文金額に届かないときの代替案（安い順・最大1件ずつ）
+   *   人数を増やす / 同じ種別で届くいちばん安いコース / 届くいちばん安いドリンク
+   * 各案は apply（画面に反映する値）を持つ
+   */
+  function alternatives(i, courses, drinks, rules) {
+    var base = evaluate(i, rules);
+    if (base.ok !== false || !base.persons) return [];
+    var list = [];
+    list.push({
+      kind: 'persons',
+      label: 'あと' + (base.minPersons - base.persons) + '名増やして' + base.minPersons + '名にする',
+      total: evaluate(Object.assign({}, i, { persons: base.minPersons }), rules).total,
+      apply: { persons: base.minPersons }
+    });
+    var bestCourse = null;
+    courses.forEach(function (c, idx) {
+      if (c.type !== i.course.type || c === i.course) return;
+      var r = evaluate(Object.assign({}, i, { course: c }), rules);
+      if (r.ok && (!bestCourse || r.total < bestCourse.total)) {
+        bestCourse = { kind: 'course', label: 'コースを「' + c.name + '」に変更', total: r.total, apply: { courseIndex: idx } };
+      }
+    });
+    if (bestCourse) list.push(bestCourse);
+    var bestDrink = null;
+    drinks.forEach(function (d, idx) {
+      if (d.type !== i.course.type || d === i.drink) return;
+      // セット物は、今のドリンクと置き換えたうえで料理代との差額を埋めるセット数
+      var qty = d.unit === '1名' ? 0 : Math.max(1, Math.ceil(Math.max(0, base.minAmount - base.foodTotal) / d.price));
+      var r = evaluate(Object.assign({}, i, { drink: d, drinkQty: qty }), rules);
+      if (r.ok && (!bestDrink || r.total < bestDrink.total)) {
+        bestDrink = {
+          kind: 'drink',
+          label: (d.unit === '1名' ? 'ドリンク「' + d.name + '」を付ける' : 'ドリンク「' + d.name + '」を' + qty + 'セット付ける'),
+          total: r.total,
+          apply: { drinkIndex: idx, drinkQty: qty || '' }
+        };
+      }
+    });
+    if (bestDrink) list.push(bestDrink);
+    return list;
+  }
+
+  function yen(n) { return Number(n).toLocaleString('ja-JP') + '円'; }
+  function md(ymd) { var p = ymd.split('-'); return Number(p[1]) + '月' + Number(p[2]) + '日'; }
+
+  /** 電話でそのまま読み上げられる案内文 */
+  function answerText(i, r, areaLabel, rules) {
+    var t = [];
+    var kind = r.delivery ? 'オードブルのお届け' : 'ケータリング';
+    t.push(areaLabel + 'への' + kind + 'は、最低ご注文金額が' + yen(r.minAmount) + '（税込）からとなっております。');
+    var unitText = r.perPerson !== i.course.priceIncl ? 'ドリンク込みでお一人様' + yen(r.perPerson) : 'お一人様' + yen(i.course.priceIncl);
+    t.push('「' + i.course.name + '」（' + unitText + '）でしたら、' + r.minPersons + '名様から承れます。');
+    if (r.persons) {
+      var withDrink = i.drink ? '（' + i.drink.name + (i.drink.unit === '1名' ? '' : '×' + (Number(i.drinkQty) || 0)) + '込み）' : '';
+      if (r.ok) t.push(r.persons + '名様ですと、合計' + yen(r.total) + withDrink + '（税込）になります。');
+      else t.push(r.persons + '名様ですと合計' + yen(r.total) + withDrink + 'で、最低金額まで' + yen(r.shortfall) + '足りませんので、人数やコース、ドリンクでご調整をお願いできますでしょうか。');
+    }
+    if (r.delivery) t.push('別途、配送料が1,000円（税込）から掛かります。');
+    if (r.deadline) {
+      t.push(r.deadlinePassed
+        ? 'ご注文の締切（' + md(r.deadline) + '）を過ぎておりますので、対応できるか確認いたします。'
+        : 'ご注文とご人数の確定は' + md(r.deadline) + 'までにお願いいたします。');
+    }
+    return t.join('');
+  }
+
+  return { evaluate: evaluate, addDays: addDays, alternatives: alternatives, answerText: answerText };
 })();
 </script>

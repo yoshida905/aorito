@@ -3,12 +3,19 @@
  *
  * 主な関数:
  *   setupMasterData()      初回のみ実行。マスタシートを作成し初期データを書き込む
- *   doGet()                Webアプリ画面を返す
- *   getMasterData()        画面から呼ばれる。コース・エリア・ドリンク・ルールを返す
+ *   doGet()                Webアプリ画面を返す（マスタデータを画面に埋め込み、通信待ちをなくす）
+ *   getMasterData()        コース・エリア・ドリンク・ルール・よく使うコースを返す
  *   saveInquiry(payload)   画面から呼ばれる。問い合わせ内容を履歴シートへ保存
  *   checkWebsitePrices()   公式サイトの価格・最低注文金額とシートを突き合わせ、差分を通知
- *   installTriggers()      価格チェックを毎週月曜朝に自動実行するトリガーを作成
+ *   installTriggers()      価格チェック（毎週月曜朝）と、シート編集時のキャッシュ削除のトリガーを作成
+ *
+ * 表示を速くするため、マスタシートの内容はキャッシュ（最大6時間）に置く。
+ * シートを編集すると onMasterEdit() がキャッシュを消すので、料金改定はすぐ反映される。
  */
+
+var MASTER_CACHE_KEY = 'masterData_v2';
+var POPULAR_DAYS = 90;   // よく使うコースの集計期間（日）
+var POPULAR_ROWS = 2000; // 集計で読む履歴の最大行数（新しい順）
 
 var HEADERS = {
   COURSES: ['種別', 'コース名', '税込単価', '税抜単価', '品数', '構成', 'メニュー', 'URL', '掲載', 'カテゴリ'],
@@ -23,8 +30,10 @@ var HEADERS = {
 /* ---------------- Webアプリ ---------------- */
 
 function doGet() {
-  return HtmlService.createTemplateFromFile('Index')
-    .evaluate()
+  var t = HtmlService.createTemplateFromFile('Index');
+  // </script> などで埋め込みが壊れないよう < をエスケープ
+  t.dataJson = JSON.stringify(getMasterData()).replace(/</g, '\\u003c');
+  return t.evaluate()
     .setTitle('ミスタービュッフェ 問い合わせ受付')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
@@ -36,6 +45,54 @@ function include(name) {
 
 function getMasterData() {
   var ss = getSpreadsheet_();
+  var master = readMasterCached_(ss);
+  master.popular = countPopularCourses_(ss);
+  master.today = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd');
+  return master;
+}
+
+function readMasterCached_(ss) {
+  var cache = CacheService.getScriptCache();
+  var hit = cache.get(MASTER_CACHE_KEY);
+  if (hit) return JSON.parse(hit);
+  var master = readMaster_(ss);
+  var json = JSON.stringify(master);
+  // キャッシュの上限は1件100KB。超える場合はキャッシュせず毎回シートから読む（動作は同じで少し遅いだけ）
+  try {
+    if (Utilities.newBlob(json).getBytes().length < 95000) cache.put(MASTER_CACHE_KEY, json, 21600);
+  } catch (e) { /* キャッシュできなくても処理は続ける */ }
+  return master;
+}
+
+function clearMasterCache() {
+  CacheService.getScriptCache().remove(MASTER_CACHE_KEY);
+}
+
+/** シート編集時（インストール型トリガー）。マスタが変わったらキャッシュを消す */
+function onMasterEdit(e) {
+  var name = e && e.range ? e.range.getSheet().getName() : '';
+  var s = APP_CONFIG.SHEETS;
+  if (!name || name === s.COURSES || name === s.AREAS || name === s.DRINKS) clearMasterCache();
+}
+
+/** 直近 POPULAR_DAYS 日の問い合わせ履歴から、コースごとの件数を数える */
+function countPopularCourses_(ss) {
+  var counts = {};
+  var sheet = ss.getSheetByName(APP_CONFIG.SHEETS.INQUIRIES);
+  if (!sheet || sheet.getLastRow() < 2) return counts;
+  var n = Math.min(POPULAR_ROWS, sheet.getLastRow() - 1);
+  var since = new Date().getTime() - POPULAR_DAYS * 86400000;
+  // 受付日時(A)〜コース(F)
+  sheet.getRange(sheet.getLastRow() - n + 1, 1, n, 6).getValues().forEach(function (r) {
+    var at = r[0] instanceof Date ? r[0].getTime() : 0;
+    if (at < since || !r[5]) return;
+    var key = r[4] + '|' + r[5];
+    counts[key] = (counts[key] || 0) + 1;
+  });
+  return counts;
+}
+
+function readMaster_(ss) {
   var courses = readSheet_(ss, APP_CONFIG.SHEETS.COURSES)
     .filter(function (r) { return r['掲載'] !== false && r['掲載'] !== 'FALSE' && r['コース名']; })
     .map(function (r) {
@@ -77,8 +134,7 @@ function getMasterData() {
     courses: courses,
     areas: areas,
     drinks: drinks,
-    rules: APP_CONFIG.RULES,
-    today: Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd')
+    rules: APP_CONFIG.RULES
   };
 }
 
@@ -109,16 +165,19 @@ function setupMasterData() {
   c.getRange(2, 3, SEED_COURSES.length, 2).setNumberFormat('#,##0');
   c.getRange(2, 9, SEED_COURSES.length, 1).insertCheckboxes();
   ss.getSheetByName(APP_CONFIG.SHEETS.AREAS).getRange(2, 3, SEED_AREAS.length, 2).setNumberFormat('#,##0');
+  clearMasterCache();
   Logger.log('マスタ作成完了: コース%s件 / エリア%s件 / ドリンク%s件',
     SEED_COURSES.length, SEED_AREAS.length, SEED_DRINKS.length);
 }
 
 function installTriggers() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
-    if (t.getHandlerFunction() === 'checkWebsitePrices') ScriptApp.deleteTrigger(t);
+    var f = t.getHandlerFunction();
+    if (f === 'checkWebsitePrices' || f === 'onMasterEdit') ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('checkWebsitePrices').timeBased()
     .onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(8).create();
+  ScriptApp.newTrigger('onMasterEdit').forSpreadsheet(getSpreadsheet_()).onEdit().create();
 }
 
 /* ---------------- 公式サイトとの価格突き合わせ ---------------- */
