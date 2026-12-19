@@ -72,7 +72,7 @@
         <button data-type="デリバリー">デリバリー</button>
       </div>
 
-      <label for="areaSearch"><span class="step">1</span>エリア（市区町村名を入力すると候補が出ます）</label>
+      <label for="areaSearch"><span class="step">1</span>エリア（市区町村名を入力。Enterで人数欄へ）</label>
       <input id="areaSearch" list="areaList" placeholder="例: 吹田、神戸、京都" autocomplete="off">
       <datalist id="areaList"></datalist>
       <div class="row2" style="margin-top:6px">
@@ -174,7 +174,12 @@
     fillAreas();
     fillByType();
 
-    $('areaSearch').addEventListener('input', pickAreaFromSearch);
+    // 日本語入力（変換中）の途中では判定しない。確定後に候補が1つならエリアを選ぶだけで、カーソルは動かさない
+    $('areaSearch').addEventListener('input', function (e) { if (!e.isComposing) pickAreaFromSearch(); });
+    $('areaSearch').addEventListener('compositionend', pickAreaFromSearch);
+    $('areaSearch').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); pickAreaFromSearch(); $('persons').focus(); }
+    });
     $('pref').addEventListener('change', function () { fillAreas(); render(); });
     ['course','area','persons','eventDate','drink','drinkQty'].forEach(function (id) {
       $(id).addEventListener('input', render);
@@ -228,7 +233,6 @@
     $('pref').value = hits[0].a.pref; fillAreas();
     $('area').value = String(hits[0].i);
     render();
-    if (!$('persons').value) $('persons').focus();
   }
 
   /* ---------- コース ---------- */
