@@ -13,7 +13,7 @@
  * シートを編集すると onMasterEdit() がキャッシュを消すので、料金改定はすぐ反映される。
  */
 
-var MASTER_CACHE_KEY = 'masterData_v2';
+var MASTER_CACHE_KEY = 'masterData_v3';
 var POPULAR_DAYS = 90;   // よく使うコースの集計期間（日）
 var POPULAR_ROWS = 2000; // 集計で読む履歴の最大行数（新しい順）
 
@@ -92,6 +92,41 @@ function countPopularCourses_(ss) {
   return counts;
 }
 
+/**
+ * コースのカテゴリと表示順（公式サイトのシリーズ順）。
+ * シートの「カテゴリ」列が空でも、コース名から自動で判定する。
+ */
+var CATEGORY_ORDER = {
+  'ケータリング': ['フィンガーフード', 'クラシック', 'ボリュームキング', 'ラグジュアリー'],
+  'デリバリー': ['フィンガーフード', 'ボリュームディッシュ', 'ラグジュアリー']
+};
+var CATEGORY_ALIASES = {
+  'フィンガーフードシリーズ': 'フィンガーフード', 'アヤカミバコ（フィンガーフード）シリーズ': 'フィンガーフード',
+  'CLASSICシリーズ': 'クラシック', 'VOLUME KINGシリーズ': 'ボリュームキング',
+  'VOLUME DISHシリーズ': 'ボリュームディッシュ', 'LUXURYシリーズ': 'ラグジュアリー'
+};
+
+function normalizeCategory_(value, type, name) {
+  var v = String(value || '').trim();
+  if (v) return CATEGORY_ALIASES[v] || v;
+  if (type === 'デリバリー') {
+    if (/アヤカミバコ|彩紙箱/.test(name)) return 'フィンガーフード';
+    if (/VOLUME DISH/i.test(name)) return 'ボリュームディッシュ';
+    return 'ラグジュアリー';
+  }
+  if (/Finger Food|Pinch|Pop/i.test(name)) return 'フィンガーフード';
+  if (/Titan|Dragon|Griffin|Pegasus|Phoenix/i.test(name)) return 'ボリュームキング';
+  if (/MAJESTIC|CROWN|IMPERIAL/i.test(name)) return 'ラグジュアリー';
+  return 'クラシック';
+}
+
+function categoryRank_(c) {
+  var typeRank = c.type === 'ケータリング' ? 0 : 1;
+  var list = CATEGORY_ORDER[c.type] || [];
+  var i = list.indexOf(c.category);
+  return typeRank * 1000 + (i < 0 ? 100 : i); // 未登録のカテゴリは最後
+}
+
 function readMaster_(ss) {
   var courses = readSheet_(ss, APP_CONFIG.SHEETS.COURSES)
     .filter(function (r) { return r['掲載'] !== false && r['掲載'] !== 'FALSE' && r['コース名']; })
@@ -105,9 +140,13 @@ function readMaster_(ss) {
         spec: String(r['構成'] || ''),
         menu: String(r['メニュー'] || ''),
         url: String(r['URL'] || ''),
-        // 画面ではシートの行順のまま、カテゴリごとにまとめて表示する
-        category: String(r['カテゴリ'] || 'その他')
+        category: normalizeCategory_(r['カテゴリ'], String(r['種別']), String(r['コース名']))
       };
+    })
+    .map(function (c, row) { c.row = row; return c; })
+    // 種別 → カテゴリの決まった順（CATEGORY_ORDER）→ シートの行順 で並べる
+    .sort(function (a, b) {
+      return categoryRank_(a) - categoryRank_(b) || a.row - b.row;
     });
   var areas = readSheet_(ss, APP_CONFIG.SHEETS.AREAS)
     .filter(function (r) { return r['エリア名']; })

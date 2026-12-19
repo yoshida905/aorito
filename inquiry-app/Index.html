@@ -131,7 +131,7 @@
         <thead><tr><th>コース</th><th class="num">品数</th><th class="num">1名(税込)</th><th class="num">最低人数</th><th class="num">入力人数での金額</th></tr></thead>
         <tbody id="list"></tbody>
       </table>
-      <div class="muted" style="margin-top:6px">行をクリックするとそのコースを選択します。最低人数は選択中のドリンクを含めて計算しています。<span class="tag sushi">寿司</span>握り寿司・寿司職人付き　<span class="tag pop">よく使う</span>直近90日の問い合わせ件数が多いコース</div>
+      <div class="muted" style="margin-top:6px">行をクリックするとそのコースを選択します。最低人数は選択中のドリンクを含めて計算しています。<span class="tag sushi">寿司</span>商品名に表記はないが寿司付き　<span class="tag pop">よく使う</span>直近90日の問い合わせ件数が多いコース</div>
     </div>
 
     <div class="card">
@@ -163,6 +163,8 @@
   var yen = function (n) { return n === null || n === undefined || isNaN(n) ? '—' : '¥' + Number(n).toLocaleString('ja-JP'); };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
   var isSushi = function (c) { return /寿司|鮨|SUSHI/i.test(c.name + c.spec); };
+  // 商品名に寿司の表記がないコースにだけ、一覧で「寿司」の印を付ける（名前そのものは変えない）
+  var needsSushiTag = function (c) { return isSushi(c) && !/寿司|鮨|SUSHI/i.test(c.name); };
 
   function init() {
     $('tel').textContent = '受付 ' + M.rules.PHONE + '（' + M.rules.BUSINESS_HOURS + '）';
@@ -276,12 +278,12 @@
     return groupedCourses().filter(function (g) { return category === 'すべて' || g.category === category; });
   }
 
-  function courseLabel(c) { return (isSushi(c) ? '【寿司】' : '') + c.name + '　' + yen(c.priceIncl) + '/名'; }
+  function courseLabel(c) { return c.name + '　' + yen(c.priceIncl) + '/名'; }
 
   function fillByType() {
     category = 'すべて';
     var cats = ['すべて'].concat(groupedCourses().map(function (g) { return g.category; }));
-    $('catChips').innerHTML = cats.map(function (c) { return '<button class="chip" data-cat="' + esc(c) + '">' + esc(c.replace('シリーズ', '')) + '</button>'; }).join('');
+    $('catChips').innerHTML = cats.map(function (c) { return '<button class="chip" data-cat="' + esc(c) + '">' + esc(c) + '</button>'; }).join('');
     $('drink').innerHTML = '<option value="">なし</option>' + M.drinks.map(function (d, i) {
       return d.type === type ? '<option value="' + i + '">' + esc(d.name) + '　' + yen(d.price) + '/' + esc(d.unit) + '</option>' : '';
     }).join('');
@@ -400,7 +402,7 @@
         var c = x.c, r = Calc.evaluate(inputs(c), M.rules);
         var cls = r.ok === null || !r.persons ? '' : (r.ok ? 'ok' : 'ng');
         return '<tr class="pick' + (c === selected ? ' sel' : '') + '" data-i="' + x.i + '"><td>' + esc(c.name) +
-          (isSushi(c) ? '<span class="tag sushi">寿司</span>' : '') + (pop[x.i] ? '<span class="tag pop">よく使う</span>' : '') +
+          (needsSushiTag(c) ? '<span class="tag sushi">寿司</span>' : '') + (pop[x.i] ? '<span class="tag pop">よく使う</span>' : '') +
           '</td><td class="num">' + c.items + '</td><td class="num">' + yen(c.priceIncl) + '</td><td class="num">' + (r.minPersons === null ? '—' : r.minPersons + '名') +
           '</td><td class="num ' + cls + '">' + (r.persons ? yen(r.total) : '—') + '</td></tr>';
       }).join('');
@@ -411,7 +413,7 @@
   }
 
   function renderCourse(c) {
-    $('courseInfo').innerHTML = '<div style="color:var(--ink);font-weight:600">' + esc(c.name) + (isSushi(c) ? '<span class="tag sushi">寿司</span>' : '') + '</div>' +
+    $('courseInfo').innerHTML = '<div style="color:var(--ink);font-weight:600">' + esc(c.name) + (needsSushiTag(c) ? '<span class="tag sushi">寿司</span>' : '') + '</div>' +
       '<div>' + esc(c.category) + '　' + yen(c.priceIncl) + '（税抜' + yen(c.priceExcl) + '）/1名　全' + c.items + '品　' + esc(c.spec) + '</div>' +
       '<div style="margin-top:6px">' + esc(c.menu).split('、').join(' ／ ') + '</div>' +
       (c.url ? '<div style="margin-top:6px"><a href="' + esc(c.url) + '" target="_blank" rel="noopener">公式サイトで見る</a></div>' : '');
