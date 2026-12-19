@@ -11,7 +11,7 @@
  */
 
 var HEADERS = {
-  COURSES: ['種別', 'コース名', '税込単価', '税抜単価', '品数', '構成', 'メニュー', 'URL', '掲載'],
+  COURSES: ['種別', 'コース名', '税込単価', '税抜単価', '品数', '構成', 'メニュー', 'URL', '掲載', 'カテゴリ'],
   AREAS: ['府県', 'エリア名', 'ケータリング最低注文金額', 'デリバリー最低注文金額'],
   DRINKS: ['種別', 'プラン名', '税込単価', '単位', '備考'],
   INQUIRIES: ['受付日時', '受付者', 'お客様名', '連絡先', '種別', 'コース', '府県', 'エリア', '人数',
@@ -47,7 +47,9 @@ function getMasterData() {
         items: Number(r['品数']),
         spec: String(r['構成'] || ''),
         menu: String(r['メニュー'] || ''),
-        url: String(r['URL'] || '')
+        url: String(r['URL'] || ''),
+        // 画面ではシートの行順のまま、カテゴリごとにまとめて表示する
+        category: String(r['カテゴリ'] || 'その他')
       };
     });
   var areas = readSheet_(ss, APP_CONFIG.SHEETS.AREAS)
@@ -97,7 +99,7 @@ function saveInquiry(p) {
 function setupMasterData() {
   var ss = getSpreadsheet_();
   writeTable_(ss, APP_CONFIG.SHEETS.COURSES, HEADERS.COURSES,
-    SEED_COURSES.map(function (r) { return r.concat([true]); }));
+    SEED_COURSES.map(function (r) { return r.slice(0, 8).concat([true, r[8] || '']); }));
   writeTable_(ss, APP_CONFIG.SHEETS.AREAS, HEADERS.AREAS, SEED_AREAS);
   writeTable_(ss, APP_CONFIG.SHEETS.DRINKS, HEADERS.DRINKS, SEED_DRINKS);
   ensureSheet_(ss, APP_CONFIG.SHEETS.INQUIRIES, HEADERS.INQUIRIES);

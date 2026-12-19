@@ -36,6 +36,7 @@
   th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
   th { color:var(--sub); font-weight:600; background:var(--bg); }
   td.num, th.num { text-align:right; font-variant-numeric: tabular-nums; }
+  tr.cat td { background:#eef1ea; color:var(--accent); font-weight:600; font-size:12px; padding:5px 8px; }
   tr.pick { cursor:pointer; } tr.pick:hover { background:#f0f3ef; } tr.sel { background:#e8eedf; }
   .menu { color:var(--sub); line-height:1.7; }
   ul.notes { margin:0; padding-left:18px; line-height:1.8; }
@@ -160,12 +161,25 @@
   }
 
   function fillByType() {
-    $('course').innerHTML = M.courses.map(function (c, i) {
-      return c.type === type ? '<option value="' + i + '">' + esc(c.name) + '　' + yen(c.priceIncl) + '/名</option>' : '';
+    $('course').innerHTML = groupedCourses().map(function (g) {
+      return '<optgroup label="' + esc(g.category) + '">' + g.items.map(function (x) {
+        return '<option value="' + x.i + '">' + esc(x.c.name) + '　' + yen(x.c.priceIncl) + '/名</option>';
+      }).join('') + '</optgroup>';
     }).join('');
     $('drink').innerHTML = '<option value="">なし</option>' + M.drinks.map(function (d, i) {
       return d.type === type ? '<option value="' + i + '">' + esc(d.name) + '　' + yen(d.price) + '/' + esc(d.unit) + '</option>' : '';
     }).join('');
+  }
+
+  /** 選択中の種別のコースを、シートの行順を保ったままカテゴリごとにまとめる */
+  function groupedCourses() {
+    var groups = [], byCat = {};
+    M.courses.forEach(function (c, i) {
+      if (c.type !== type) return;
+      if (!byCat[c.category]) { byCat[c.category] = { category: c.category, items: [] }; groups.push(byCat[c.category]); }
+      byCat[c.category].items.push({ c: c, i: i });
+    });
+    return groups;
   }
 
   function inputs(course) {
@@ -225,13 +239,14 @@
   function renderList(selected) {
     var area = $('area').value === '' ? null : M.areas[$('area').value];
     $('listTitle').textContent = 'コース早見表（' + type + (area ? '・' + area.name + ' 最低' + yen(type === 'デリバリー' ? area.deliveryMin : area.cateringMin) : '') + '）';
-    $('list').innerHTML = M.courses.map(function (c, i) {
-      if (c.type !== type) return '';
-      var r = Calc.evaluate(inputs(c), M.rules);
-      var cls = r.ok === null || !r.persons ? '' : (r.ok ? 'ok' : 'ng');
-      return '<tr class="pick' + (c === selected ? ' sel' : '') + '" data-i="' + i + '"><td>' + esc(c.name) + '</td><td class="num">' + c.items +
-        '</td><td class="num">' + yen(c.priceIncl) + '</td><td class="num">' + (r.minPersons === null ? '—' : r.minPersons + '名') +
-        '</td><td class="num ' + cls + '">' + (r.persons ? yen(r.total) : '—') + '</td></tr>';
+    $('list').innerHTML = groupedCourses().map(function (g) {
+      return '<tr class="cat"><td colspan="5">' + esc(g.category) + '</td></tr>' + g.items.map(function (x) {
+        var c = x.c, r = Calc.evaluate(inputs(c), M.rules);
+        var cls = r.ok === null || !r.persons ? '' : (r.ok ? 'ok' : 'ng');
+        return '<tr class="pick' + (c === selected ? ' sel' : '') + '" data-i="' + x.i + '"><td>' + esc(c.name) + '</td><td class="num">' + c.items +
+          '</td><td class="num">' + yen(c.priceIncl) + '</td><td class="num">' + (r.minPersons === null ? '—' : r.minPersons + '名') +
+          '</td><td class="num ' + cls + '">' + (r.persons ? yen(r.total) : '—') + '</td></tr>';
+      }).join('');
     }).join('');
     Array.prototype.forEach.call($('list').querySelectorAll('tr.pick'), function (tr) {
       tr.addEventListener('click', function () { $('course').value = tr.dataset.i; render(); });
