@@ -14,11 +14,11 @@ function probeDeliproCsv() {
 
   const it = DriveApp.getFoldersByName('delipro_probe');
   const folder = it.hasNext() ? it.next() : DriveApp.createFolder('delipro_probe');
-  [['deli_download.php', { odids: ids.join(','), user: 'dp0100' }],
-   ['delisheet_download.php', { odids: ids.join(',') }],
-   ['ordersheet_download.php', { odids: ids.join(',') }]].forEach(function (t) {
+  [['deli_download', { odids: ids.join(','), user: 'dp0100' }],
+   ['delisheet_download', { odids: ids.join(',') }],
+   ['ordersheet_download', { odids: ids.join(',') }]].forEach(function (t) {
     const res = deliproRequest_(client, t[0], { method: 'post', payload: t[1] });
-    const blob = res.getBlob().setName('csv_' + t[0].replace('.php', '') + '_' + ids.length + '件');
+    const blob = res.getBlob().setName('csv_' + t[0] + '_' + ids.length + '件');
     folder.createFile(blob);
   });
   Logger.log('保存先: ' + folder.getUrl() + ' / 注文' + ids.length + '件');
@@ -32,8 +32,8 @@ function probeDeliList() {
   const cfg = KITCHEN_CONFIG;
   const today = Utilities.formatDate(new Date(), cfg.TIME_ZONE, 'yyyy-MM-dd');
   const client = deliproLogin_();
-  const payload = deliproSearchPayload_(today, kAddDays_(today, cfg.DAYS_AHEAD), '0', cfg.OFFICES[0].id);
-  const html = deliproRequest_(client, 'deli.php', { method: 'post', payload: payload }).getContentText('UTF-8');
+  const html = deliproRequest_(client, deliproSearchUrl_(today, kAddDays_(today, cfg.DAYS_AHEAD), '0', cfg.OFFICES[0].id),
+    { method: 'get' }).getContentText('UTF-8');
   const it = DriveApp.getFoldersByName('delipro_probe');
   const folder = it.hasNext() ? it.next() : DriveApp.createFolder('delipro_probe');
   folder.createFile('deli_list_' + today + '.txt', html);

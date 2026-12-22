@@ -8,7 +8,8 @@ const DELIPRO_BASE = 'https://asp.delipro.jp/dmanager/';
 function deliproLogin_() {
   const props = PropertiesService.getScriptProperties();
   const client = { jar: {} };
-  const res = deliproRequest_(client, 'login.php', {
+  // 2026年12月の更新で、URLから「.php」が外れた(login.php → login、logout.php → logout)
+  const res = deliproRequest_(client, 'login', {
     method: 'post',
     payload: {
       user_id: props.getProperty('DELIPRO_CONTRACT_ID') || '',
@@ -17,7 +18,8 @@ function deliproLogin_() {
       hid_mode: 'login',
     },
   });
-  if (res.getContentText('UTF-8').indexOf('logout.php') === -1) {
+  // ログイン後の画面にはログアウトのリンクがある。「.php」の有無に左右されないように探す
+  if (!/href="[^"]*logout/.test(res.getContentText('UTF-8'))) {
     throw new Error('デリプロにログインできませんでした。スクリプトプロパティのID・パスワードを確認してください');
   }
   return client;
@@ -29,8 +31,9 @@ function deliproLogin_() {
  * @param {string} officeId 受付の事業所ID('0'=すべて)
  */
 function deliproSearch_(client, fromYmd, toYmd, status, officeId) {
-  const payload = deliproSearchPayload_(fromYmd, toYmd, status, officeId);
-  const html = deliproRequest_(client, 'deli.php', { method: 'post', payload: payload }).getContentText('UTF-8');
+  // 検索はGET(2026年12月の更新でPOSTはCSRFトークンが必要になった)
+  const html = deliproRequest_(client, deliproSearchUrl_(fromYmd, toYmd, status, officeId), { method: 'get' })
+    .getContentText('UTF-8');
   const parsed = parseDeliList_(html);
   if (parsed.total !== null && parsed.total !== parsed.orders.length) {
     throw new Error('集配一覧の件数が合いません(表示' + parsed.total + '件・取得' + parsed.orders.length + '件)。画面の仕様変更の可能性があります');
@@ -51,9 +54,8 @@ function deliproDailySales_(client, days, officeId) {
   days.forEach(function (d) {
     ['0', '1'].forEach(function (status) {
       requests.push({
-        url: DELIPRO_BASE + 'deli.php',
-        method: 'post',
-        payload: deliproSearchPayload_(d, d, status, officeId),
+        url: DELIPRO_BASE + deliproSearchUrl_(d, d, status, officeId),
+        method: 'get',
         headers: { Cookie: cookie },
         followRedirects: false,
         muteHttpExceptions: true,
@@ -70,6 +72,14 @@ function deliproDailySales_(client, days, officeId) {
     result[d] = { confirmed: amount(responses[i * 2]), pending: amount(responses[i * 2 + 1]) };
   });
   return result;
+}
+
+/** 集配管理の検索URL(GET)。「deli?…」の形で返す */
+function deliproSearchUrl_(fromYmd, toYmd, status, officeId) {
+  const p = deliproSearchPayload_(fromYmd, toYmd, status, officeId);
+  return 'deli?' + Object.keys(p).map(function (k) {
+    return encodeURIComponent(k) + '=' + encodeURIComponent(p[k]);
+  }).join('&');
 }
 
 /** 集配管理の検索条件(配達日 from〜to・注文状態・受付事業所) */
@@ -89,13 +99,12 @@ function deliproSearchPayload_(fromYmd, toYmd, status, officeId) {
     rad_sort_s: '0',
     itname_s: '', opname_s: '', odmemo_s: '', odlocalmemo_s: '',
     csname_s: '', cstel_s: '', csadd_s: '', odcstel_s: '', txtodid: '',
-    'image.x': '10', 'image.y': '10',
   };
 }
 
 /** 指定した注文番号のキッチン指示書(注文別:メイン)PDFを取得する */
 function deliproKitchenPdf_(client, odids, fileName) {
-  const res = deliproRequest_(client, 'deli.php?mode=print_kitchen&is_main=true&odids=' + odids.join(','), { method: 'get' });
+  const res = deliproRequest_(client, 'deli?mode=print_kitchen&is_main=true&odids=' + odids.join(','), { method: 'get' });
   const type = String(res.getHeaders()['Content-Type'] || res.getHeaders()['content-type'] || '');
   if (type.indexOf('pdf') === -1) {
     throw new Error('キッチン指示書PDFを取得できませんでした(Content-Type: ' + type + ')');
@@ -122,7 +131,11 @@ function deliproRequest_(client, path, opts) {
     const code = res.getResponseCode();
     const location = headers['Location'] || headers['location'];
     if (code >= 300 && code < 400 && location) {
-      url = /^https?:/.test(location) ? location : DELIPRO_BASE + String(location).replace(/^\.?\//, '');
+      const loc = String(location);
+      // 「/dmanager/index.php」のようにサイトの先頭からの場所で返ることがある
+      url = /^https?:/.test(loc) ? loc
+        : loc.charAt(0) === '/' ? 'https://asp.delipro.jp' + loc
+        : DELIPRO_BASE + loc.replace(/^\.\//, '');
       options = { method: 'get' };
       continue;
     }
