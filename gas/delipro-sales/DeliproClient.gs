@@ -76,7 +76,7 @@ function deliproRequest_(client, path, opts) {
     if (client.trace) client.trace.push((options.method || 'get') + ' ' + url.replace(DELIPRO_BASE, '') + ' → ' + code);
     const location = headers['Location'] || headers['location'];
     if (code >= 300 && code < 400 && location) {
-      url = /^https?:/.test(location) ? location : DELIPRO_BASE + String(location).replace(/^\.?\//, '');
+      url = resolveUrl_(url, String(location));
       options = { method: 'get' };
       continue;
     }
@@ -84,6 +84,26 @@ function deliproRequest_(client, path, opts) {
     return res;
   }
   throw new Error('リダイレクトが多すぎます: ' + path);
+}
+
+/**
+ * 転送先(Location)を、今のURLを基準に絶対URLにする。
+ * 「https://…」はそのまま、「/dmanager/index.php」はサイトの先頭から、「index.php」「./index.php」は今のフォルダから
+ * (2026/12 デリプロが先頭に / の付いた転送先を返すようになり、/dmanager/dmanager/ と二重になっていた)
+ */
+function resolveUrl_(current, location) {
+  if (/^https?:\/\//i.test(location)) return location;
+  const m = String(current).match(/^(https?:\/\/[^\/]+)(\/[^?#]*)?/i);
+  const origin = m[1], path = m[2] || '/';
+  if (location.indexOf('//') === 0) return origin.split(':')[0] + ':' + location;
+  if (location.charAt(0) === '/') return origin + location;
+  const dir = path.replace(/[^\/]*$/, '');
+  const parts = (dir + location.replace(/^\.\//, '')).split('/');
+  const out = [];
+  parts.forEach(function (p, i) {
+    if (p === '..') { if (out.length > 1) out.pop(); } else if (p !== '.' || i === parts.length - 1) out.push(p === '.' ? '' : p);
+  });
+  return origin + out.join('/');
 }
 
 /**
@@ -119,3 +139,5 @@ function deliproTaxSummary_(client, fromYmd, toYmd, orderType, status) {
   }
   return parseTaxSummary_(html);
 }
+
+if (typeof module !== 'undefined') module.exports = { resolveUrl_ };

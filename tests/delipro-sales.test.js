@@ -194,3 +194,15 @@ console.log('attendance ok');
   assert.strictEqual(calcAttendancePay_(recs, { 17: { wage: 1000 } }, { overtime: 0.25, night: 0.25 }).cells[0].value, 8000);
 }
 console.log('excel ok');
+
+// 転送先の解決(デリプロのログイン後の転送)
+{
+  const { resolveUrl_ } = require('../gas/delipro-sales/DeliproClient.gs');
+  const cur = 'https://asp.delipro.jp/dmanager/login.php';
+  assert.strictEqual(resolveUrl_(cur, '/dmanager/index.php'), 'https://asp.delipro.jp/dmanager/index.php');
+  assert.strictEqual(resolveUrl_(cur, 'index.php'), 'https://asp.delipro.jp/dmanager/index.php');
+  assert.strictEqual(resolveUrl_(cur, './index.php?x=1'), 'https://asp.delipro.jp/dmanager/index.php?x=1');
+  assert.strictEqual(resolveUrl_(cur, '../top.php'), 'https://asp.delipro.jp/top.php');
+  assert.strictEqual(resolveUrl_(cur, 'https://example.com/a'), 'https://example.com/a');
+}
+console.log('redirect ok');
